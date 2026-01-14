@@ -1,0 +1,1 @@
+ALTER TABLE map_markers MODIFY COLUMN icon_type VARCHAR(255);

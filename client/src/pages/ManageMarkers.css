@@ -1,0 +1,151 @@
+.cms-container {
+    display: flex;
+    height: 100vh;
+}
+
+/* Form Side */
+.cms-sidebar {
+    width: 350px;
+    color: #1a1a1a;
+    background: #f4f6f8;
+    padding: 20px;
+    border-right: 1px solid #ddd;
+    overflow-y: auto;
+}
+
+.cms-sidebar form label {
+    display: block;
+    margin-top: 10px;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+.cms-sidebar input, .cms-sidebar select, .cms-sidebar textarea {
+    width: 100%;
+    padding: 8px;
+    margin-top: 5px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+}
+
+.coord-box {
+    background: #e3f2fd;
+    padding: 10px;
+    margin: 15px 0;
+    border-radius: 5px;
+    border: 1px solid #90caf9;
+}
+
+.save-btn {
+    width: 100%;
+    background: #2e7d32;
+    color: white;
+    padding: 10px;
+    border: none;
+    cursor: pointer;
+    font-size: 16px;
+    margin-top: 10px;
+}
+
+/* Map Side */
+.cms-map-area {
+    flex: 1;
+    padding: 20px;
+    background: #333; /* Dark background to make map pop */
+    color: white;
+    display: flex;
+    flex-direction: column;
+}
+
+.map-wrapper {
+    position: relative;
+    border: 2px solid #fff;
+    display: inline-block;
+    max-width: 100%;
+    align-self: flex-start; /* Keeps map size true */
+}
+
+.interactive-map {
+    display: block;
+    max-width: 100%; /* Responsive width */
+    height: auto;
+    cursor: crosshair; /* Changes mouse to a 'target' */
+}
+
+/* The Ghost Pin */
+.pin-preview {
+    position: absolute;
+    transform: translate(-50%, -100%); /* Center bottom of pin on click */
+    font-size: 24px;
+    pointer-events: none; /* Let clicks pass through */
+}
+
+/* Existing Pins */
+.existing-pin {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    background: red;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    border: 2px solid white;
+}
+
+/* Add these to your existing CSS */
+.divider { margin: 20px 0; border: 0; border-top: 1px solid #ccc; }
+.upload-form { background: #fff3e0; padding: 10px; border-radius: 4px; border: 1px solid #ffcc80; }
+.upload-btn { width: 100%; background: #ef6c00; color: white; padding: 8px; border: none; margin-top: 10px; cursor: pointer; }
+.marker-list ul { list-style: none; padding: 0; margin-top: 10px; }
+.marker-list li { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #eee; }
+.del-btn { background: none; border: none; cursor: pointer; }
+
+.gallery-preview {
+    margin-top: 15px;
+    background: white;
+    padding: 10px;
+    border-radius: 4px;
+}
+
+.img-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    margin-top: 5px;
+}
+
+.img-card {
+    position: relative;
+    border: 1px solid #ddd;
+}
+
+.img-card img {
+    width: 100%;
+    height: 60px;
+    object-fit: cover;
+    display: block;
+}
+
+.img-del-btn {
+    position: absolute;
+    top: 0; right: 0;
+    background: red;
+    color: white;
+    border: none;
+    width: 20px;
+    height: 20px;
+    font-size: 14px;
+    cursor: pointer;
+    opacity: 0.8;
+}
+.img-del-btn:hover { opacity: 1; }
+
+.edit-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 16px;
+    margin-right: 5px;
+}
+.edit-btn:hover {
+    transform: scale(1.2);
+}

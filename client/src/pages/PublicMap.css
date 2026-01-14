@@ -1,0 +1,218 @@
+/* --- 1. Variables & Reset --- */
+:root {
+    --primary: gold;
+    --text: #333;
+    --bg: #eaf3fa;
+    --anim: 0.3s ease;
+}
+
+/* Ensure full screen fit */
+.public-body {
+    width: 100vw;
+    height: 100vh;
+    background: var(--bg);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* --- 2. Map Container --- */
+.map-container {
+    position: relative;
+    width: 100%;
+    /* This matches your original aspect ratio */
+    aspect-ratio: 3840/2156;
+    max-height: 100vh; /* Ensure it fits on screen */
+}
+
+/* OPTIMIZATION: Hardware-accelerated hiding of other pins */
+.map-container.pins-hidden .pin {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+}
+
+.map-bg {
+    width: 100%;
+    height: 100%;
+    object-fit: contain; /* Keeps aspect ratio correct */
+}
+
+/* --- 3. Icons & Pins --- */
+/* The Visual Building Icon */
+.icon {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    z-index: 20;
+    width: 150px; /* Default size */
+    transition: transform var(--anim);
+    pointer-events: none; /* Let clicks pass to the pin or map */
+}
+
+/* "Pop" effect when active */
+.icon.active {
+    transform: translate(-50%, -50%) scale(2.2);
+    z-index: 100;
+}
+
+.icon img {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+/* The Red Clickable Pin */
+.pin {
+    position: absolute;
+    transform: translate(-50%, -100%); /* Anchor bottom-center */
+    cursor: pointer;
+    z-index: 50;
+    width: 40px; /* Standard pin size */
+    transition: transform 0.25s ease, filter 0.25s ease;
+    transform-origin: bottom center;
+}
+
+.pin:hover {
+    transform: translate(-50%, -100%) scale(1.18);
+    filter: drop-shadow(0 0 6px var(--primary));
+}
+
+.pin img {
+    width: 100%;
+    height: auto;
+}
+
+/* --- 4. Popup (Slide-in) --- */
+.popup {
+    position: fixed;
+    top: 0;
+    right: 0; /* Default position */
+    width: 40%;
+    max-width: 550px;
+    height: 100%;
+    background: white;
+    box-shadow: -5px 0 25px rgba(0,0,0,0.3);
+    transition: transform 0.45s ease;
+    z-index: 200;
+    padding: 30px;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+
+    /* Start hidden off-screen */
+    transform: translateX(100%);
+}
+
+/* Logic for Left vs Right side */
+.popup.right { right: 0; left: auto; transform: translateX(100%); }
+.popup.left  { left: 0; right: auto; transform: translateX(-100%); }
+
+/* Show state */
+.popup.show.right, .popup.show.left { transform: translateX(0); }
+
+.close-btn {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    background: #ff5555;
+    color: white;
+    border-radius: 50%;
+    border: none;
+    width: 36px;
+    height: 36px;
+    cursor: pointer;
+    z-index: 10;
+    font-size: 18px;
+}
+
+/* --- 5. Gallery & Text --- */
+/* REPLACE THE PREVIOUS .gallery SECTION WITH THIS */
+
+/* --- 5. Gallery & Text --- */
+/* --- 5. Gallery (Reverted to "Cinema Mode") --- */
+.gallery {
+    position: relative;
+    width: 100%;
+    height: 300px; /* Fixed height like the first version */
+    background: #000; /* Dark background */
+    margin-top: 0; /* Remove top margin to flush with header */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 8px 8px 0 0; /* Rounded top only */
+}
+
+.gallery img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover; /* Ensures the whole photo is seen */
+    box-shadow: none;
+    border-radius: 0;
+}
+
+/* Navigation Buttons (The "First Version" Style) */
+.nav-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(0, 0, 0, 0.5); /* Semi-transparent black */
+    color: white;
+    border: none;
+    padding: 15px 20px;
+    cursor: pointer;
+    font-size: 20px;
+    border-radius: 0; /* Square buttons */
+    transition: background 0.3s;
+    z-index: 10;
+}
+
+.nav-btn:hover {
+    background: rgba(0, 0, 0, 0.8);
+}
+
+#prevImg {
+    left: 0;
+}
+
+#nextImg {
+    right: 0;
+}
+
+/* --- Text Section --- */
+#popupText {
+    padding: 20px; /* Add padding since image is now flush */
+    font-family: 'Open Sans', sans-serif;
+    font-size: 16px;
+    color: var(--text);
+    line-height: 1.6;
+}
+
+#popupText h2 {
+    margin-top: 0;
+    color: #1a1a2e;
+    margin-bottom: 10px;
+}
+
+#popupText .poem {
+    font-family: 'Georgia', serif; /* Serif font for poem */
+    font-style: italic;
+    font-size: 1.1rem;
+    color: #555;
+    display: block;
+    margin-bottom: 20px;
+    border-left: 4px solid var(--primary);
+    background: #f9f9f9;
+    padding: 10px;
+}
+
+/* --- Loading Spinner --- */
+.spinner {
+    width: 60px; height: 60px;
+    border: 6px solid #ddd;
+    border-top: 6px solid var(--primary);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }

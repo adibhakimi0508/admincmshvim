@@ -1,0 +1,25 @@
+# --- Dependencies (Frontend & Backend) ---
+node_modules/
+*/node_modules/
+
+# --- IDE & System Files ---
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# --- Environment Variables (Security) ---
+.env
+.env.local
+
+# --- Client (Vite/React) ---
+client/dist/
+client/build/
+client/.vite/
+client/.vite-temp/
+
+# --- Server User Uploads ---
+# Ignore the actual images uploaded by users
+server/uploads/*
+# BUT keep the folder itself so the server doesn't crash
+!server/uploads/.gitkeep
