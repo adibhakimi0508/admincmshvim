@@ -5,30 +5,27 @@ import { useNavigate } from 'react-router-dom';
 import './ManageMarkers.css';
 
 const ManageMarkers = () => {
-    // --- 1. STATE ---
+    // --- STATE ---
     const [formData, setFormData] = useState({
-        name: '',
-        icon_type: '',
-        poem_excerpt: '',
-        description: '',
-        coord_x: 0,
-        coord_y: 0
+        name: '', icon_type: '', poem_excerpt: '', description: '',
+        coord_x: 0, coord_y: 0, icon_size: 150, z_index: 10
     });
-
     const [markers, setMarkers] = useState([]);
     const [message, setMessage] = useState('');
-
-    // Edit Mode State
-    const [editingId, setEditingId] = useState(null); // If null, we are creating. If set, we are editing.
+    const [editingId, setEditingId] = useState(null);
 
     // Gallery State
     const [selectedFile, setSelectedFile] = useState(null);
     const [selectedMarkerId, setSelectedMarkerId] = useState('');
     const [selectedMarkerImages, setSelectedMarkerImages] = useState([]);
 
+    // Map Background State
+    const [mapBg, setMapBg] = useState('/base_map.jpeg');
+    const [mapFile, setMapFile] = useState(null);
+
     const navigate = useNavigate();
 
-    // --- 2. DATA FETCHING ---
+    // --- DATA FETCHING ---
     const fetchMarkers = async () => {
         try {
             const res = await axios.get('http://localhost:5000/api/markers');
@@ -37,105 +34,82 @@ const ManageMarkers = () => {
     };
 
     const fetchMarkerImages = async (markerId) => {
-        if (!markerId) {
-            setSelectedMarkerImages([]);
-            return;
-        }
+        if (!markerId) { setSelectedMarkerImages([]); return; }
         try {
             const res = await axios.get(`http://localhost:5000/api/markers/${markerId}/images`);
             setSelectedMarkerImages(res.data);
         } catch (err) { console.error(err); }
     };
 
-    useEffect(() => { fetchMarkers(); }, []);
+    const fetchMapSettings = async () => {
+        try {
+            const res = await axios.get('http://localhost:5000/api/settings/map');
+            const path = res.data.mapPath;
+            if (path && path.startsWith('/uploads')) {
+                setMapBg(`http://localhost:5000${path}`);
+            } else if (path) {
+                setMapBg(path);
+            }
+        } catch (err) { console.error("Error fetching map bg", err); }
+    };
 
-    // --- 3. FORM HANDLERS ---
+    useEffect(() => {
+        fetchMarkers();
+        fetchMapSettings();
+    }, []);
+
+    // --- MARKER FORM HANDLERS ---
     const handleMapClick = (e) => {
         const rect = e.target.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-        const xPercent = ((x / rect.width) * 100).toFixed(2);
-        const yPercent = ((y / rect.height) * 100).toFixed(2);
-        setFormData({ ...formData, coord_x: xPercent, coord_y: yPercent });
+        const x = ((e.clientX - rect.left) / rect.width * 100).toFixed(2);
+        const y = ((e.clientY - rect.top) / rect.height * 100).toFixed(2);
+        setFormData({ ...formData, coord_x: x, coord_y: y });
     };
 
-    const handleInputChange = (e) => {
-        setFormData({ ...formData, [e.target.name]: e.target.value });
-    };
-
-    // --- CREATE OR UPDATE MARKER ---
     const handleSubmit = async (e) => {
         e.preventDefault();
-
         try {
             if (editingId) {
-                // UPDATE MODE
                 await axios.put(`http://localhost:5000/api/markers/${editingId}`, formData);
-                setMessage(`✅ Updated "${formData.name}" successfully!`);
-                setEditingId(null); // Exit edit mode
+                setMessage(`✅ Updated "${formData.name}"!`);
+                setEditingId(null);
             } else {
-                // CREATE MODE
                 await axios.post('http://localhost:5000/api/markers', formData);
-                setMessage('✅ Marker Created! Now you can upload images below.');
+                setMessage('✅ Marker Created!');
             }
-
-            fetchMarkers(); // Refresh list
-
-            // Reset Form
-            setFormData({
-                name: '', icon_type: '', poem_excerpt: '', description: '',
-                coord_x: 0, coord_y: 0
-            });
-        } catch (err) {
-            setMessage('❌ Error saving marker.');
-        }
+            fetchMarkers();
+            setFormData({ name: '', icon_type: '', poem_excerpt: '', description: '', coord_x: 0, coord_y: 0, icon_size: 150, z_index: 10 });
+        } catch (err) { setMessage('❌ Error saving marker.'); }
     };
 
-    // --- EDIT MODE TRIGGER ---
-    const handleEditClick = (marker) => {
-        setEditingId(marker.id);
-        // Populate form with existing data
-        setFormData({
-            name: marker.name,
-            icon_type: marker.icon_type,
-            poem_excerpt: marker.poem_excerpt,
-            description: marker.description,
-            coord_x: marker.coord_x, // Keep existing position
-            coord_y: marker.coord_y
-        });
-        setMessage(`✏️ Editing "${marker.name}". Change details or click map to move.`);
-
-        // Also select it for gallery management automatically
-        setSelectedMarkerId(marker.id);
-        fetchMarkerImages(marker.id);
+    const handleEditClick = (m) => {
+        setEditingId(m.id);
+        setFormData({ ...m });
+        // Auto-select for gallery too
+        setSelectedMarkerId(m.id);
+        fetchMarkerImages(m.id);
     };
 
     const handleCancelEdit = () => {
         setEditingId(null);
-        setFormData({
-            name: '', icon_type: '', poem_excerpt: '', description: '',
-            coord_x: 0, coord_y: 0
-        });
-        setMessage('');
+        setFormData({ name: '', icon_type: '', poem_excerpt: '', description: '', coord_x: 0, coord_y: 0, icon_size: 150, z_index: 10 });
     };
 
-    // --- DELETE HANDLER ---
     const handleDelete = async (id) => {
-        if(!window.confirm("Delete this marker?")) return;
-        await axios.delete(`http://localhost:5000/api/markers/${id}`);
-        fetchMarkers();
-        if (editingId === id) handleCancelEdit(); // If deleting the one being edited, cancel edit
+        if(window.confirm("Delete marker?")) { await axios.delete(`http://localhost:5000/api/markers/${id}`); fetchMarkers(); }
     };
 
-    // --- GALLERY HANDLERS (Same as before) ---
-    const handleFileChange = (e) => setSelectedFile(e.target.files[0]);
+    // --- GALLERY HANDLERS (RESTORED) ---
     const handleMarkerSelect = (e) => {
         setSelectedMarkerId(e.target.value);
         fetchMarkerImages(e.target.value);
     };
+
+    const handleFileChange = (e) => setSelectedFile(e.target.files[0]);
+
     const handleUploadImage = async (e) => {
         e.preventDefault();
-        if (!selectedFile || !selectedMarkerId) return alert("Select marker and file.");
+        if (!selectedFile || !selectedMarkerId) return alert("Select marker & file.");
         const data = new FormData();
         data.append('image', selectedFile);
         data.append('marker_id', selectedMarkerId);
@@ -143,73 +117,68 @@ const ManageMarkers = () => {
             await axios.post('http://localhost:5000/api/upload', data, {headers: {'Content-Type': 'multipart/form-data'}});
             alert('✅ Image Uploaded!');
             setSelectedFile(null);
+            // Clear file input manually if needed
+            e.target.reset();
             fetchMarkerImages(selectedMarkerId);
         } catch (err) { alert('❌ Upload Failed'); }
     };
+
     const handleDeleteImage = async (imgId) => {
         if(!window.confirm("Delete photo?")) return;
+        try { await axios.delete(`http://localhost:5000/api/images/${imgId}`); fetchMarkerImages(selectedMarkerId); } catch (err) { alert("Error deleting image"); }
+    };
+
+    // --- MAP BACKGROUND HANDLER ---
+    const handleMapUpload = async (e) => {
+        e.preventDefault();
+        if (!mapFile) return alert("Please select a map image first.");
+        const data = new FormData();
+        data.append('map_image', mapFile);
         try {
-            await axios.delete(`http://localhost:5000/api/images/${imgId}`);
-            fetchMarkerImages(selectedMarkerId);
-        } catch (err) { alert("Error deleting image"); }
+            const res = await axios.post('http://localhost:5000/api/settings/map', data, { headers: { 'Content-Type': 'multipart/form-data' } });
+            alert("✅ Map Updated!");
+            setMapBg(`http://localhost:5000${res.data.mapPath}?v=${Date.now()}`);
+        } catch (err) { alert("❌ Error updating map"); }
     };
 
     return (
         <div className="cms-container">
-            {/* SIDEBAR */}
             <div className="cms-sidebar">
                 <button className="back-btn" onClick={() => navigate('/admin')}>← Back to Dashboard</button>
 
-                {/* DYNAMIC HEADER */}
-                <h2 style={{color: editingId ? '#e94560' : '#1a1a2e'}}>
-                    {editingId ? '✏️ Edit Marker' : '1. Create Marker'}
-                </h2>
-
+                {/* 1. MARKER FORM */}
+                <h2 style={{color: editingId ? '#e94560' : '#1a1a2e'}}>{editingId ? '✏️ Edit Marker' : '1. Create Marker'}</h2>
                 <form onSubmit={handleSubmit}>
                     <label>Location Name</label>
-                    <input name="name" value={formData.name} onChange={handleInputChange} required />
+                    <input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} required />
 
-                    <label>Icon Filename (No extension)</label>
-                    <input
-                        type="text"
-                        name="icon_type"
-                        value={formData.icon_type}
-                        onChange={handleInputChange}
-                        placeholder="e.g. blackgazebo, kt-ballroom"
-                        required
-                    />
-                    <small style={{display:'block', marginBottom:'10px', color:'#666', fontSize:'12px'}}>
-                        Preview shows on map as you type.
-                    </small>
-
-                    <label>Poem Excerpt</label>
-                    <textarea name="poem_excerpt" value={formData.poem_excerpt} onChange={handleInputChange} />
-
-                    <label>Description</label>
-                    <textarea name="description" value={formData.description} onChange={handleInputChange} />
-
-                    <div className="coord-box" style={{borderColor: editingId ? '#e94560' : '#90caf9'}}>
-                        <small>{editingId ? 'Click map to MOVE marker' : 'Click map to SET location'}</small> <br/>
-                        <b>X: {formData.coord_x}% | Y: {formData.coord_y}%</b>
-                    </div>
+                    <label>Icon Filename</label>
+                    <input value={formData.icon_type} onChange={e => setFormData({...formData, icon_type: e.target.value})} required />
 
                     <div style={{display:'flex', gap:'10px'}}>
-                        <button type="submit" className="save-btn" style={{background: editingId ? '#e94560' : '#2e7d32'}}>
-                            {editingId ? 'Update Marker' : 'Save Marker'}
-                        </button>
-
-                        {editingId && (
-                            <button type="button" onClick={handleCancelEdit} style={{padding:'10px', cursor:'pointer'}}>
-                                Cancel
-                            </button>
-                        )}
+                        <div style={{flex:1}}>
+                            <label>Size: {formData.icon_size}</label>
+                            <input type="range" min="50" max="500" value={formData.icon_size} onChange={e => setFormData({...formData, icon_size: parseInt(e.target.value)})} />
+                        </div>
+                        <div style={{width:'60px'}}>
+                            <label>Layer</label>
+                            <input type="number" value={formData.z_index} onChange={e => setFormData({...formData, z_index: parseInt(e.target.value)})} />
+                        </div>
                     </div>
 
+                    <label>Poem</label><textarea value={formData.poem_excerpt} onChange={e => setFormData({...formData, poem_excerpt: e.target.value})} />
+                    <label>Desc</label><textarea value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} />
+
+                    <div style={{display:'flex', gap:'10px', marginTop:'10px'}}>
+                        <button type="submit" className="save-btn">{editingId ? 'Update' : 'Save'}</button>
+                        {editingId && <button type="button" onClick={handleCancelEdit}>Cancel</button>}
+                    </div>
                     {message && <p className="msg">{message}</p>}
                 </form>
 
                 <hr className="divider"/>
 
+                {/* 2. GALLERY SETTINGS (RESTORED) */}
                 <h2>2. Manage Gallery</h2>
                 <div className="upload-form">
                     <label>Select Marker to Edit:</label>
@@ -222,6 +191,7 @@ const ManageMarkers = () => {
 
                     {selectedMarkerId && (
                         <form onSubmit={handleUploadImage} style={{marginTop: '15px'}}>
+                            <label>Add New Photo:</label>
                             <div style={{display: 'flex', gap: '5px'}}>
                                 <input type="file" onChange={handleFileChange} accept="image/*" required />
                                 <button type="submit" className="upload-btn" style={{width: 'auto'}}>Upload</button>
@@ -231,6 +201,7 @@ const ManageMarkers = () => {
 
                     {selectedMarkerImages.length > 0 && (
                         <div className="gallery-preview">
+                            <h4>Current Photos ({selectedMarkerImages.length})</h4>
                             <div className="img-grid">
                                 {selectedMarkerImages.map(img => (
                                     <div key={img.id} className="img-card">
@@ -243,17 +214,26 @@ const ManageMarkers = () => {
                     )}
                 </div>
 
+                <hr className="divider"/>
+
+                {/* 3. MAP SETTINGS */}
+                <h2>3. Map Settings</h2>
+                <form onSubmit={handleMapUpload} style={{background:'#e3f2fd', padding:'10px', borderRadius:'5px'}}>
+                    <label>Change Background Map:</label>
+                    <input type="file" onChange={e => setMapFile(e.target.files[0])} accept="image/*" required />
+                    <button type="submit" className="upload-btn" style={{marginTop:'5px', background:'#1976d2'}}>Update Map 🌍</button>
+                </form>
+
+                {/* MARKER LIST */}
                 <div className="marker-list">
-                    <h3>Existing Markers</h3>
+                    <h3>Markers List</h3>
                     <ul>
                         {markers.map(m => (
-                            <li key={m.id} style={{background: editingId === m.id ? '#ffebee' : 'transparent'}}>
+                            <li key={m.id}>
                                 <span>{m.name}</span>
                                 <div>
-                                    {/* EDIT BUTTON */}
-                                    <button onClick={() => handleEditClick(m)} className="edit-btn" title="Edit">✏️</button>
-                                    {/* DELETE BUTTON */}
-                                    <button onClick={() => handleDelete(m.id)} className="del-btn" title="Delete">🗑️</button>
+                                    <button onClick={() => handleEditClick(m)} className="edit-btn">✏️</button>
+                                    <button onClick={() => handleDelete(m.id)} className="del-btn">🗑️</button>
                                 </div>
                             </li>
                         ))}
@@ -261,43 +241,30 @@ const ManageMarkers = () => {
                 </div>
             </div>
 
-            {/* MAP AREA */}
             <div className="cms-map-area">
                 <div className="map-wrapper">
-                    <img src="/base_map.jpeg" alt="Map" className="interactive-map" onClick={handleMapClick} />
+                    {/* DYNAMIC MAP IMAGE */}
+                    <img src={mapBg} alt="Map" className="interactive-map" onClick={handleMapClick} />
 
-                    {/* Ghost Preview (Editable Position) */}
-                    <div
-                        className="pin-preview"
-                        style={{
-                            left: `${formData.coord_x}%`,
-                            top: `${formData.coord_y}%`,
-                            transform: formData.icon_type ? 'translate(-50%, -50%)' : 'translate(-50%, -100%)'
-                        }}
-                    >
-                        {formData.icon_type ? (
-                            <img
-                                src={`/assets/icons/${formData.icon_type}.png`}
-                                alt="preview"
-                                style={{ width: '150px', opacity: 0.6, pointerEvents: 'none' }}
-                                onError={(e) => {
-                                    e.target.style.display = 'none';
-                                    e.target.parentElement.innerHTML = '📍';
-                                }}
-                            />
-                        ) : '📍'}
+                    {/* PREVIEW PIN */}
+                    <div className="pin-preview" style={{
+                        left: `${formData.coord_x}%`, top: `${formData.coord_y}%`,
+                        transform: formData.icon_type ? 'translate(-50%, -50%)' : 'translate(-50%, -100%)',
+                        zIndex: formData.z_index + 100
+                    }}>
+                        {formData.icon_type ? <img src={`/assets/icons/${formData.icon_type}.png`} style={{width:`${formData.icon_size}px`, opacity:0.6}} onError={(e)=>e.target.style.display='none'} /> : '📍'}
                     </div>
 
-                    {/* Existing Pins */}
+                    {/* EXISTING MARKERS */}
                     {markers.map(m => (
-                        // If we are editing this marker, hide the "Real" pin so only the Ghost pin shows
                         editingId !== m.id && (
-                            <div
-                                key={m.id}
-                                className="existing-pin"
-                                style={{ left: `${m.coord_x}%`, top: `${m.coord_y}%` }}
-                                title={m.name}
-                            ></div>
+                            <div key={m.id}>
+                                {m.icon_type && <img src={`/assets/icons/${m.icon_type}.png`} style={{
+                                    position:'absolute', left:`${m.coord_x}%`, top:`${m.coord_y}%`,
+                                    width:`${m.icon_size}px`, zIndex: m.z_index, transform:'translate(-50%, -50%)', pointerEvents:'none'
+                                }} />}
+                                <div className="existing-pin" style={{left:`${m.coord_x}%`, top:`${m.coord_y}%`, zIndex: m.z_index+1}}></div>
+                            </div>
                         )
                     ))}
                 </div>

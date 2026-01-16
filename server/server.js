@@ -51,14 +51,16 @@ app.get('/api/markers', async (req, res) => {
 });
 
 // 3. CREATE New Marker
+// Replace your existing POST /api/markers
 app.post('/api/markers', async (req, res) => {
-    const { name, icon_type, poem_excerpt, description, coord_x, coord_y } = req.body;
+    const { name, icon_type, poem_excerpt, description, coord_x, coord_y, icon_size, z_index } = req.body;
     try {
-        const sql = `INSERT INTO map_markers (name, icon_type, poem_excerpt, description, coord_x, coord_y) VALUES (?, ?, ?, ?, ?, ?)`;
-        await db.query(sql, [name, icon_type, poem_excerpt, description, coord_x, coord_y]);
+        const sql = `INSERT INTO map_markers (name, icon_type, poem_excerpt, description, coord_x, coord_y, icon_size, z_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
+        // Use defaults if size/z-index are missing
+        await db.query(sql, [name, icon_type, poem_excerpt, description, coord_x, coord_y, icon_size || 150, z_index || 10]);
         res.status(201).json({ message: 'Marker added successfully' });
     } catch (error) {
-        console.error("CREATE Marker Error:", error);
+        console.error("CREATE Error:", error);
         res.status(500).json({ message: 'Error adding marker' });
     }
 });
@@ -168,14 +170,46 @@ app.delete('/api/images/:id', async (req, res) => {
 
 // UPDATE Existing Marker
 app.put('/api/markers/:id', async (req, res) => {
-    const { name, icon_type, poem_excerpt, description, coord_x, coord_y } = req.body;
+    const { name, icon_type, poem_excerpt, description, coord_x, coord_y, icon_size, z_index } = req.body;
     try {
-        const sql = `UPDATE map_markers SET name=?, icon_type=?, poem_excerpt=?, description=?, coord_x=?, coord_y=? WHERE id=?`;
-        await db.query(sql, [name, icon_type, poem_excerpt, description, coord_x, coord_y, req.params.id]);
+        const sql = `UPDATE map_markers SET name=?, icon_type=?, poem_excerpt=?, description=?, coord_x=?, coord_y=?, icon_size=?, z_index=? WHERE id=?`;
+        await db.query(sql, [name, icon_type, poem_excerpt, description, coord_x, coord_y, icon_size || 150, z_index || 10, req.params.id]);
         res.json({ message: 'Marker updated successfully' });
     } catch (error) {
-        console.error("Update Error:", error);
+        console.error("UPDATE Error:", error);
         res.status(500).json({ message: 'Error updating marker' });
+    }
+});
+
+// 10. MAP BACKGROUND SETTINGS
+// GET: Fetch Current Map Background
+app.get('/api/settings/map', async (req, res) => {
+    try {
+        const [rows] = await db.query('SELECT setting_value FROM site_settings WHERE setting_key = "map_bg"');
+        // Default to base_map.jpeg if nothing in DB
+        const mapPath = rows.length > 0 ? rows[0].setting_value : '/base_map.jpeg';
+        res.json({ mapPath });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: 'Error fetching map setting' });
+    }
+});
+
+// POST: Upload New Map Background
+app.post('/api/settings/map', upload.single('map_image'), async (req, res) => {
+    if (!req.file) return res.status(400).json({ message: 'No file uploaded' });
+
+    const mapPath = `/uploads/${req.file.filename}`;
+
+    try {
+        // Update the setting in the database
+        const sql = `INSERT INTO site_settings (setting_key, setting_value) VALUES ('map_bg', ?) ON DUPLICATE KEY UPDATE setting_value = ?`;
+        await db.query(sql, [mapPath, mapPath]);
+
+        res.json({ message: 'Map updated!', mapPath });
+    } catch (error) {
+        console.error("Map Update Error:", error);
+        res.status(500).json({ message: 'Database error updating map' });
     }
 });
 

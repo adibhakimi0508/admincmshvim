@@ -1,31 +1,50 @@
+// File: client/src/pages/PublicMap.jsx
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import './PublicMap.css'; // This will contain your ported styles
+import './PublicMap.css';
 
 const PublicMap = () => {
+    // --- 1. STATE ---
     const [markers, setMarkers] = useState([]);
     const [selectedMarker, setSelectedMarker] = useState(null);
-    const [popupSide, setPopupSide] = useState('right'); // 'left' or 'right'
+    const [popupSide, setPopupSide] = useState('right');
     const [loading, setLoading] = useState(true);
+
+    // Dynamic Map Background
+    const [mapBg, setMapBg] = useState('/base_map.jpeg'); // Default fallback
 
     // Gallery State
     const [galleryImages, setGalleryImages] = useState([]);
     const [currentImgIndex, setCurrentImgIndex] = useState(0);
 
-    // 1. Fetch Markers on Load
+    // --- 2. INITIAL DATA FETCHING ---
     useEffect(() => {
-        axios.get('http://localhost:5000/api/markers')
-            .then(res => {
-                setMarkers(res.data);
+        const fetchData = async () => {
+            try {
+                // A. Fetch Map Image Setting
+                const mapRes = await axios.get('http://localhost:5000/api/settings/map');
+                const path = mapRes.data.mapPath;
+                // If path starts with /uploads, it needs the server URL. If it's a local file, keep as is.
+                if (path && path.startsWith('/uploads')) {
+                    setMapBg(`http://localhost:5000${path}`);
+                } else if (path) {
+                    setMapBg(path);
+                }
+
+                // B. Fetch Markers
+                const markerRes = await axios.get('http://localhost:5000/api/markers');
+                setMarkers(markerRes.data);
+
                 setLoading(false);
-            })
-            .catch(err => {
-                console.error(err);
+            } catch (err) {
+                console.error("Error initializing map:", err);
                 setLoading(false);
-            });
+            }
+        };
+        fetchData();
     }, []);
 
-    // 2. Fetch Images when a marker is clicked
+    // --- 3. GALLERY FETCHING ---
     useEffect(() => {
         if (selectedMarker) {
             axios.get(`http://localhost:5000/api/markers/${selectedMarker.id}/images`)
@@ -33,26 +52,27 @@ const PublicMap = () => {
                     if(res.data.length > 0) {
                         setGalleryImages(res.data.map(img => `http://localhost:5000${img.image_path}`));
                     } else {
+                        // If no images, use a placeholder or empty array
                         setGalleryImages(['https://via.placeholder.com/600x400?text=No+Images+Uploaded']);
                     }
                     setCurrentImgIndex(0);
-                });
+                })
+                .catch(err => console.error("Gallery fetch error:", err));
         }
     }, [selectedMarker]);
 
-    // 3. Handle Interactions
+    // --- 4. HANDLERS ---
     const handleMarkerClick = async (marker) => {
-        // Determine side: If marker is on the right (>50%), popup goes Left.
-        // Note: Coordinates are stored as %.
+        // Determine side: If marker is on the right (>55%), popup slides in from Left.
         const isRightSide = parseFloat(marker.coord_x) > 55;
         setPopupSide(isRightSide ? 'left' : 'right');
 
         setSelectedMarker(marker);
 
-        // Track Analytics
+        // Analytics: Count the click
         try {
             await axios.post(`http://localhost:5000/api/markers/${marker.id}/click`);
-        } catch (err) { console.error(err); }
+        } catch (err) { console.error("Analytics error", err); }
     };
 
     const handleClose = () => {
@@ -79,31 +99,44 @@ const PublicMap = () => {
     if (loading) return <div id="loading-screen"><div className="spinner"></div></div>;
 
     return (
-        <div className="public-body"> {/* Wrapper to match original body styling */}
+        <div className="public-body">
 
-            {/* The Map Container */}
+            {/* --- MAP CONTAINER --- */}
+            {/* 'pins-hidden' class fades out other pins when a popup is open */}
             <div className={`map-container ${selectedMarker ? 'pins-hidden' : ''}`}>
-                <img src="/base_map.jpeg" alt="Map Background" className="map-bg" />
+
+                {/* Dynamic Background Image */}
+                <img src={mapBg} alt="Map Background" className="map-bg" />
 
                 {markers.map((marker) => (
                     <React.Fragment key={marker.id}>
-                        {/* LAYER 1: The Icon (Hidden until active/hover logic implies it) */}
-                        {/* Note: Original code had specific PNGs for icons.
-                            We map 'icon_type' to assets here. */}
+                        {/* LAYER 1: The Visual Building Icon */}
+                        {/* Uses custom size and z-index from database */}
                         <div
                             className={`icon ${selectedMarker?.id === marker.id ? 'active' : ''}`}
-                            style={{ left: `${marker.coord_x}%`, top: `${marker.coord_y}%` }}
+                            style={{
+                                left: `${marker.coord_x}%`,
+                                top: `${marker.coord_y}%`,
+                                width: `${marker.icon_size || 150}px`, // Default 150 if missing
+                                zIndex: marker.z_index || 10            // Default 10 if missing
+                            }}
                         >
-                            {/* Assuming you have these images in public/assets/icons/ */}
-                            <img src={`/assets/icons/${marker.icon_type}.png`} alt={marker.name}
-                                 onError={(e) => e.target.style.display='none'} // Hide if missing
+                            <img
+                                src={`/assets/icons/${marker.icon_type}.png`}
+                                alt={marker.name}
+                                onError={(e) => e.target.style.display='none'}
                             />
                         </div>
 
-                        {/* LAYER 2: The Red Pin (Clickable) */}
+                        {/* LAYER 2: The Clickable Pin */}
+                        {/* Always sits slightly above the icon (+1 z-index) */}
                         <div
                             className="pin"
-                            style={{ left: `${marker.coord_x}%`, top: `${marker.coord_y}%` }}
+                            style={{
+                                left: `${marker.coord_x}%`,
+                                top: `${marker.coord_y}%`,
+                                zIndex: (marker.z_index || 10) + 1
+                            }}
                             onClick={() => handleMarkerClick(marker)}
                         >
                             <img src="/assets/icons/pin.png" alt="Pin" />
@@ -112,15 +145,18 @@ const PublicMap = () => {
                 ))}
             </div>
 
-            {/* The Slide-in Popup */}
+            {/* --- SLIDE-IN POPUP --- */}
             <div className={`popup ${selectedMarker ? 'show' : ''} ${popupSide}`}>
                 <button className="close-btn" onClick={handleClose}>✕</button>
 
                 {selectedMarker && (
                     <div className="popup-content">
-                        {/* Gallery Section */}
+
+                        {/* Gallery Section (Cinema Mode) */}
                         <div className="gallery">
-                            {galleryImages.length > 1 && <button className="nav-btn" id="prevImg" onClick={prevImage}>‹</button>}
+                            {galleryImages.length > 1 && (
+                                <button className="nav-btn" id="prevImg" onClick={prevImage}>‹</button>
+                            )}
 
                             <img
                                 id="galleryImg"
@@ -128,23 +164,32 @@ const PublicMap = () => {
                                 alt="Gallery Preview"
                             />
 
-                            {galleryImages.length > 1 && <button className="nav-btn" id="nextImg" onClick={nextImage}>›</button>}
+                            {galleryImages.length > 1 && (
+                                <button className="nav-btn" id="nextImg" onClick={nextImage}>›</button>
+                            )}
                         </div>
 
-                        {/* Text Section */}
+                        {/* Text Content */}
                         <div id="popupText">
                             <h2>{selectedMarker.name}</h2>
                             {selectedMarker.poem_excerpt && (
                                 <span className="poem">"{selectedMarker.poem_excerpt}"</span>
                             )}
-                            <p>{selectedMarker.description}</p>
+                            <p className="desc-text">{selectedMarker.description}</p>
                         </div>
                     </div>
                 )}
             </div>
 
-            {/* Admin Shortcut (Hidden Bottom Right) */}
-            <a href="/admin" style={{position:'fixed', bottom:10, right:10, opacity:0.3, fontSize:'10px', color:'black'}}>Admin</a>
+            {/* Admin Shortcut (Bottom Right) */}
+            <a href="/login" style={{
+                position:'fixed', bottom:10, right:10,
+                opacity:0.4, fontSize:'12px', color:'#333',
+                textDecoration:'none', background:'rgba(255,255,255,0.7)',
+                padding:'2px 5px', borderRadius:'4px'
+            }}>
+                Admin Login
+            </a>
         </div>
     );
 };
